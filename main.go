@@ -79,7 +79,6 @@ func refreshData(apiKey string) ([]Account, error) {
 
 					for {
 						depl, err := getPageDeployments(apiKey, account.ID, project.Name, deploymentPage)
-
 						if err != nil {
 							return data, err
 						}
@@ -120,7 +119,6 @@ func refreshData(apiKey string) ([]Account, error) {
 
 func initialModel(apiKey string) model {
 	acc, err := refreshData(apiKey)
-
 	if err != nil {
 		panic(err)
 	}
@@ -199,6 +197,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cursor = 0
 
 		case " ":
+			if m.selectedAccountIndex != -1 && m.selectedProjectIndex != -1 {
+				m.choices[m.selectedAccountIndex].projects[m.selectedProjectIndex].deployments[m.cursor].selected = !m.choices[m.selectedAccountIndex].projects[m.selectedProjectIndex].deployments[m.cursor].selected
+			}
+
+		case "enter":
 			if m.selectedAccountIndex == -1 {
 				if len(m.choices[m.cursor].projects) > 0 {
 					m.selectedAccountIndex = m.cursor
@@ -211,26 +214,129 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.cursor = 0
 				}
 			} else {
-				m.choices[m.selectedAccountIndex].projects[m.selectedProjectIndex].deployments[m.cursor].selected = !m.choices[m.selectedAccountIndex].projects[m.selectedProjectIndex].deployments[m.cursor].selected
-			}
+				hasDeleted := false
+				for _, account := range m.choices {
+					for _, project := range account.projects {
+						for _, deployment := range project.deployments {
+							if deployment.selected {
 
-		case "enter":
-			for _, account := range m.choices {
-				for _, project := range account.projects {
-					for _, deployment := range project.deployments {
+								hasDeleted = true
 
-						if deployment.selected {
-							deleteDeployment(m.apiKey, account.id, project.name, deployment.id)
+								fmt.Printf("Deleting %s\n", deployment.url)
+								deleteDeployment(m.apiKey, account.id, project.name, deployment.id)
+							}
 						}
 					}
 				}
-			}
 
-			return m, tea.Quit
+				if hasDeleted {
+					return m, tea.Quit
+				}
+			}
 		}
 	}
 
 	return m, nil
+}
+
+func calculateStartEndIndexes(selected int, maxRows int, entries int) (int, int) {
+	startIndex := selected - (maxRows / 2)
+
+	if startIndex < 0 {
+		startIndex = 0
+	}
+
+	endIndex := startIndex + maxRows
+
+	if endIndex >= entries {
+		endIndex = entries
+		startIndex = endIndex - maxRows
+
+		if startIndex < 0 {
+			startIndex = 0
+		}
+
+	}
+
+	return startIndex, endIndex
+}
+
+func printAccountOptions(choices []Account, selectedIndex int) string {
+	s := ""
+
+	maxRows := 25
+
+	start, end := calculateStartEndIndexes(selectedIndex, maxRows, len(choices))
+
+	for i, choice := range choices[start:end] {
+		cursor := " "
+
+		if selectedIndex == i+start {
+			cursor = ">"
+		} else if i == 0 && start > 0 {
+			cursor = "▲"
+		} else if i+start == end-1 && len(choices) > end {
+			cursor = "▼"
+		}
+
+		s += fmt.Sprintf("%s %s (%d pages)\n", cursor, choice.name, len(choice.projects))
+	}
+
+	return s
+}
+
+func printProjectOptions(choices []Project, selectedIndex int) string {
+	s := ""
+
+	maxRows := 25
+
+	start, end := calculateStartEndIndexes(selectedIndex, maxRows, len(choices))
+
+	for i, choice := range choices[start:end] {
+		cursor := " "
+
+		if selectedIndex == i+start {
+			cursor = ">"
+		} else if i == 0 && start > 0 {
+			cursor = "▲"
+		} else if i+start == end-1 && len(choices) > end {
+			cursor = "▼"
+		}
+
+		s += fmt.Sprintf("%s %s (%d deployment)\n", cursor, choice.name, len(choice.deployments))
+	}
+
+	return s
+}
+
+func printDeploymentOptions(choices []Deployment, selectedIndex int) string {
+	s := ""
+
+	maxRows := 25
+
+	start, end := calculateStartEndIndexes(selectedIndex, maxRows, len(choices))
+
+	for i, choice := range choices[start:end] {
+		cursor := " "
+
+		if selectedIndex == i+start {
+			cursor = ">"
+		} else if i == 0 && start > 0 {
+			cursor = "▲"
+		} else if i+start == end-1 && len(choices) > end {
+			cursor = "▼"
+		}
+
+		checked := " "
+
+		if choice.selected {
+			checked = "X"
+		}
+
+		s += fmt.Sprintf("%s [%s] %s (%s)\n", cursor, checked, choice.url, choice.environment)
+	}
+
+	return s
 }
 
 func (m model) View() string {
@@ -238,22 +344,13 @@ func (m model) View() string {
 		s := "Choose account:\n"
 
 		if len(m.choices) == 0 {
-			s += "No accounts found!\n"
+			s += "No accounts found!\n\n'q' to quit\n"
 		} else {
+			s += printAccountOptions(m.choices, m.cursor)
 
-			for i, choice := range m.choices {
-				cursor := " "
-
-				if m.cursor == i {
-					cursor = ">"
-				}
-
-				s += fmt.Sprintf("%s %s (%d pages)\n", cursor, choice.name, len(choice.projects))
-			}
+			s += "\n'q' to quit\n"
 
 		}
-
-		s += "\n'q' to quit.\n"
 
 		return s
 	}
@@ -266,16 +363,7 @@ func (m model) View() string {
 		if len(acc.projects) == 0 {
 			s += "No projects found!\n"
 		} else {
-
-			for i, choice := range acc.projects {
-				cursor := " "
-
-				if m.cursor == i {
-					cursor = ">"
-				}
-
-				s += fmt.Sprintf("%s %s (%d deployment)\n", cursor, choice.name, len(choice.deployments))
-			}
+			s += printProjectOptions(acc.projects, m.cursor)
 		}
 
 		s += "\n'q' to quit; 'b' to go back\n"
@@ -289,37 +377,22 @@ func (m model) View() string {
 
 	if len(project.deployments) == 0 {
 		s += "No deployments found!"
+		s += "\n'q' to quit; 'b' to go back\n"
 	} else {
-		for i, deployment := range project.deployments {
-
-			cursor := " "
-
-			if m.cursor == i {
-				cursor = ">"
-			}
-
-			checked := " "
-
-			if deployment.selected {
-				checked = "X"
-			}
-
-			s += fmt.Sprintf("%s [%s] %s (%s)\n", cursor, checked, deployment.url, deployment.environment)
-		}
+		s += printDeploymentOptions(project.deployments, m.cursor)
+		s += "\n'q' to quit; ' ' to select; 'b' to go back\n"
 	}
-
-	s += "\n'q' to quit; 'b' to go back\n"
 
 	return s
 }
 
 func main() {
 	// TODO: move to tui
-	fmt.Println("What is your Cloudflare API key?")
+	fmt.Println("What is your Cloudflare API key? (https://dash.cloudflare.com/profile/api-tokens)")
 
 	API_KEY, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 
-	fmt.Println("\nLoading accounts...\n")
+	fmt.Print("\nLoading accounts...\n\n")
 
 	p := tea.NewProgram(initialModel(strings.Replace(API_KEY, "\n", "", -1)))
 

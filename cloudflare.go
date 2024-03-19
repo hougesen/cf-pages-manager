@@ -62,14 +62,9 @@ func getCloudflareAccounts(apiKey string, page uint) (CloudflareAccountsResponse
 		return acc, err
 	}
 
-	if err != nil {
-		return acc, err
-	}
-
 	req.Header.Add("Authorization", fmt.Sprintf("Bearer %s", apiKey))
 
 	res, err := http.DefaultClient.Do(req)
-
 	if err != nil {
 		return acc, err
 	}
@@ -77,10 +72,11 @@ func getCloudflareAccounts(apiKey string, page uint) (CloudflareAccountsResponse
 	defer res.Body.Close()
 
 	bodyBytes, err := io.ReadAll(res.Body)
-
 	if err != nil {
 		return acc, err
 	}
+
+	// fmt.Print(string(bodyBytes[:]))
 
 	decodeErr := json.Unmarshal(bodyBytes, &acc)
 
@@ -185,8 +181,7 @@ type CloudflarePagesProjectResponse struct {
 					PrCommentsEnabled bool   `json:"pr_comments_enabled"`
 				} `json:"config"`
 			} `json:"source"`
-			EnvVars struct {
-			} `json:"env_vars"`
+			EnvVars                struct{} `json:"env_vars"`
 			CompatibilityDate      string   `json:"compatibility_date"`
 			CompatibilityFlags     []any    `json:"compatibility_flags"`
 			BuildImageMajorVersion int      `json:"build_image_major_version"`
@@ -242,8 +237,7 @@ type CloudflarePagesProjectResponse struct {
 					PrCommentsEnabled bool   `json:"pr_comments_enabled"`
 				} `json:"config"`
 			} `json:"source"`
-			EnvVars struct {
-			} `json:"env_vars"`
+			EnvVars                struct{} `json:"env_vars"`
 			CompatibilityDate      string   `json:"compatibility_date"`
 			CompatibilityFlags     []any    `json:"compatibility_flags"`
 			BuildImageMajorVersion int      `json:"build_image_major_version"`
@@ -296,14 +290,9 @@ func getPageProjects(apiKey string, accountIdentifier string, page uint) (Cloudf
 		return parsedResponse, err
 	}
 
-	if err != nil {
-		return parsedResponse, err
-	}
-
 	req.Header.Add("Authorization", fmt.Sprintf("Bearer %s", apiKey))
 
 	res, err := http.DefaultClient.Do(req)
-
 	if err != nil {
 		return parsedResponse, err
 	}
@@ -311,7 +300,6 @@ func getPageProjects(apiKey string, accountIdentifier string, page uint) (Cloudf
 	defer res.Body.Close()
 
 	bodyBytes, err := io.ReadAll(res.Body)
-
 	if err != nil {
 		return parsedResponse, err
 	}
@@ -388,7 +376,6 @@ func getPageDeployments(apiKey string, accountIdentifier string, projectName str
 	req.Header.Add("Authorization", fmt.Sprintf("Bearer %s", apiKey))
 
 	res, err := http.DefaultClient.Do(req)
-
 	if err != nil {
 		return parsedResponse, err
 	}
@@ -396,7 +383,6 @@ func getPageDeployments(apiKey string, accountIdentifier string, projectName str
 	defer res.Body.Close()
 
 	bodyBytes, err := io.ReadAll(res.Body)
-
 	if err != nil {
 		return parsedResponse, err
 	}
@@ -414,7 +400,6 @@ func deleteDeployment(apiKey string, accountIdentifier string, projectName strin
 	url := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/pages/projects/%s/deployments/%s", accountIdentifier, projectName, deploymentIdentifier)
 
 	req, err := http.NewRequest("DELETE", url, nil)
-
 	if err != nil {
 		return false, err
 	}
@@ -422,7 +407,6 @@ func deleteDeployment(apiKey string, accountIdentifier string, projectName strin
 	req.Header.Add("Authorization", fmt.Sprintf("Bearer %s", apiKey))
 
 	res, err := http.DefaultClient.Do(req)
-
 	if err != nil {
 		return false, err
 	}
